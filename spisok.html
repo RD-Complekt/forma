@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/exceljs@4.4.0/; style-src 'unsafe-inline'; img-src data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/exceljs@4.4.0/ https://cdn.jsdelivr.net/npm/pdfmake@0.2.7/; style-src 'unsafe-inline'; img-src data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
 <title>Поставщики</title>
 <style>
 :root{--bg:#f4f2ef;--card:#fff;--ink:#232323;--mut:#6d6862;--line:#d6d0c8;--btn:#232323;--on:#fff;--bad:#b3261e;--ok:#2f6b3a;--gold:#8a6a1f}
@@ -41,7 +41,7 @@ td button{padding:7px 9px;font-size:13px;color:var(--bad)}
 <section id="app" hidden>
 <label for="text">Добавить из текста</label>
 <textarea id="text" rows="2" maxlength="4000" placeholder="ТОО Мир дверей, двери, плинтуса, 8 777 000 00 00, 5%"></textarea>
-<div class="bar"><button class="go" id="add">Добавить</button><button id="reload">Обновить</button><button id="xls">Сохранить Excel</button><button id="again" hidden>Сохранить ещё раз</button><button id="out">Забыть ссылку на этом компьютере</button></div>
+<div class="bar"><button class="go" id="add">Добавить</button><button id="reload">Обновить</button><button id="xls">Сохранить Excel</button><button id="pdf">Сохранить PDF</button><button id="again" hidden>Сохранить ещё раз</button><button id="out">Забыть ссылку на этом компьютере</button></div>
 <p id="msg" role="status"></p>
 <div class="wrap"><table><thead><tr><th>№</th><th style="width:22%">Наименование поставщика</th><th style="width:30%">Поставляемая продукция</th><th style="width:17%">Номер телефона</th><th style="width:17%">E-mail</th><th style="width:8%">Процент</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 </section></main>
@@ -110,7 +110,9 @@ $('add').addEventListener('click', function () {
   var t = $('text').value.trim(); if (!t) { say('Сначала впишите поставщика: название, товар, телефон, процент.', 'bad'); $('text').focus(); return; }
   $('add').disabled = true; say('Добавляю…'); change({ op: 'text', text: t }).then(function (r) { if (/^Не нашёл/.test(r.text)) { say(r.text.replace('в сообщении ', ''), 'bad'); return; } if (r.ok && $('text').value.trim() === t) $('text').value = ''; after(r); }, function () { say(NONET + ' Нажмите «Добавить» ещё раз: повтор не создаст вторую строку.', 'bad'); }).then(function () { $('add').disabled = false; });
 });
-function excel() { return window.ExcelJS ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; s.integrity = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error()); }; document.head.append(s); }); }
+function lib(path, hash) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/' + path; s.integrity = 'sha384-' + hash; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error()); }; document.head.append(s); }); }
+function excel() { return window.ExcelJS ? Promise.resolve() : lib('exceljs@4.4.0/dist/exceljs.min.js', 'Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'); }
+function pdfs() { return (window.pdfMake ? Promise.resolve() : lib('pdfmake@0.2.7/build/pdfmake.min.js', 'VFQrHzqBh5qiJIU0uGU5CIW3+OWpdGGJM9LBnGbuIH2mkICcFZ7lPd/AAtI7SNf7')).then(function () { return pdfMake.vfs ? 0 : lib('pdfmake@0.2.7/build/vfs_fonts.js', 'go03OGrgP7enVgJF/9UK2k6D5xW+f7Vq1WHLp75VqnMN5uu+CZDXu7uGjjzZReI5'); }); }
 function book() {
   var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Поставщики', { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } }), line = { style: 'thin', color: { argb: 'FFDDD8D0' } };
   var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; }; ws.columns = [6, 36, 54, 24, 30, 14].map(function (w) { return { width: w }; });
@@ -120,10 +122,17 @@ function book() {
   var put = function (r, vals, head) { vals.forEach(function (v, n) { Object.assign(ws.getCell(r, n + 1), { value: v, font: { name: 'Arial', size: 10, bold: !!head, color: { argb: head ? 'FFFFFFFF' : 'FF2B2B2B' } }, fill: fill(head ? 'FF8A6A1F' : 'FFFFFFFF'), border: { top: line, left: line, bottom: line, right: line }, alignment: { vertical: 'middle', horizontal: head || n === 0 || n === 3 || n === 5 ? 'center' : 'left', wrapText: true } }); }); };
   put(4, ['№'].concat(HEAD), true); ws.getRow(4).height = 30; rows.forEach(function (r, n) { put(5 + n, [n + 1].concat(r.v)); }); return wb.xlsx.writeBuffer();
 }
-$('xls').addEventListener('click', function () {
-  $('xls').disabled = true; say('Готовлю файл…'); excel().then(book).then(function (b) { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; a.href = u; a.download = 'Поставщики - ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.xlsx'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); say('Файл сохранён в загрузки.', 'ok'); })
-    .catch(function () { say('Не удалось подготовить Excel. Проверьте интернет и попробуйте ещё раз.', 'bad'); }).then(function () { $('xls').disabled = false; });
-});
+function paper() {
+  var head = HEAD.map(function (t) { return { text: t, bold: true, color: '#ffffff', fillColor: '#8a6a1f', alignment: 'center' }; });
+  var body = [[Object.assign({}, head[0], { text: '№' })].concat(head)].concat(rows.map(function (r, n) { return [n + 1].concat(r.v).map(function (t, i) { return { text: String(t), alignment: i === 0 || i === 3 || i === 5 ? 'center' : 'left' }; }); }));
+  var bar = { table: { widths: [logo ? 60 : 0, '*'], body: [[logo ? { image: 'data:image/png;base64,' + logo, fit: [52, 52], margin: [6, 4, 0, 4] } : '', { text: 'Поставщики', color: '#ffffff', fontSize: 18, bold: true, margin: [6, 18, 0, 14] }]] }, layout: { defaultBorder: false, fillColor: function () { return '#232324'; } }, margin: [0, 0, 0, 8] };
+  var line = function () { return '#ddd8d0'; }, doc = { info: { title: 'Поставщики' }, pageSize: 'A4', pageOrientation: 'landscape', pageMargins: [24, 20, 24, 28], defaultStyle: { fontSize: 9 }, footer: function (a, b) { return { text: a + ' из ' + b, alignment: 'center', fontSize: 8 }; }, content: [bar, { table: { headerRows: 1, dontBreakRows: true, widths: [20, 160, '*', 100, 150, 50], body: body }, layout: { hLineColor: line, vLineColor: line, hLineWidth: function () { return .5; }, vLineWidth: function () { return .5; }, paddingTop: function () { return 5; }, paddingBottom: function () { return 5; } } }] };
+  return new Promise(function (ok, no) { try { pdfMake.createPdf(doc).getBlob(ok); } catch (e) { no(e); } });
+}
+[['xls', excel, book, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Excel'], ['pdf', pdfs, paper, 'pdf', 'application/pdf', 'PDF']].forEach(function (k) { var btn = $(k[0]); btn.addEventListener('click', function () {
+  btn.disabled = true; say('Готовлю файл…'); k[1]().then(k[2]).then(function (b) { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([b], { type: k[4] })), d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; a.href = u; a.download = 'Поставщики - ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.' + k[3]; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); say('Файл сохранён в загрузки.', 'ok'); })
+    .catch(function () { say('Не удалось подготовить ' + k[5] + '. Проверьте интернет и попробуйте ещё раз.', 'bad'); }).then(function () { btn.disabled = false; });
+}); });
 function tick() { if (who && !document.hidden && !busy() && Date.now() > pause) load(true); }
 setInterval(tick, 10000); document.addEventListener('visibilitychange', tick); window.addEventListener('hashchange', enter);
 window.addEventListener('beforeunload', function (e) { if (waiting || document.querySelector('td .bad')) e.preventDefault(); });
