@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Новый поставщик</title>
+<style>
+:root{--bg:#f4f2ef;--card:#fff;--ink:#232323;--mut:#6d6862;--line:#cfc9c1;--btn:#232323;--on:#fff;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1b1a;--card:#292726;--ink:#f2efeb;--mut:#aaa39b;--line:#4d4945;--btn:#f2efeb;--on:#1c1b1a;--bad:#ff9d94}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:460px;margin:0 auto;padding:16px}
+h1{font-size:21px;margin:0 0 12px}
+label{display:block;margin:0 0 12px;font-size:14px;color:var(--mut)}
+input{display:block;width:100%;margin-top:4px;padding:11px 12px;font-family:inherit;font-size:16px;line-height:1.3;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px}
+input:focus,button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+input::placeholder{color:var(--mut);opacity:.7}
+button{width:100%;padding:14px;font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;color:var(--on);background:var(--btn);border:0;border-radius:9px;cursor:pointer}
+button:disabled{opacity:.55}
+#err{color:var(--bad);margin:0 0 12px}
+#res{white-space:pre-line;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px;margin:0 0 12px;overflow-wrap:anywhere}
+p{margin:12px 0;color:var(--mut);font-size:14px}
+[hidden]{display:none!important}
+</style></head><body><main>
+<form id="f" novalidate>
+<h1>Новый поставщик</h1>
+<label>Название<input name="name" maxlength="200" autocomplete="off" placeholder="ТОО Мир дверей"></label>
+<label>Что поставляет<input name="goods" maxlength="1000" autocomplete="off" placeholder="двери, плинтуса"></label>
+<label>Телефон<input name="phone" type="tel" maxlength="60" autocomplete="off" placeholder="8 777 000 00 00"></label>
+<label>E-mail<input name="email" type="email" maxlength="120" autocomplete="off" autocapitalize="off" placeholder="info@mail.kz"></label>
+<label>Ваш процент<input name="pct" maxlength="20" autocomplete="off" placeholder="5 или 5-7"></label>
+<div id="err" role="alert" hidden></div>
+<button id="go">Отправить</button>
+<p>Обязательно только название.</p>
+</form>
+<section id="done" hidden><h1>Записано в таблицу</h1><div id="res" role="status"></div><button id="more" type="button">Добавить ещё</button><p>Если больше добавлять нечего, закройте это окно.</p></section>
+</main>
+<script>
+var BOT = 'https://script.google.com/macros/s/AKfycbzt-0GWNbZECeZnH_HR6-Wtu3OwV5p6GGVL_OFXII1146wPoQvNqwRtXjX7A9wzq2MP/exec?f=1';
+var $ = function (i) { return document.getElementById(i); }, who = null, f = $('f');
+who = { u: new URLSearchParams(location.search).get('u'), k: new URLSearchParams(location.search).get('k') };
+function fail(t, field) { $('err').textContent = t; $('err').hidden = !t; if (t && field && f.elements[field]) f.elements[field].focus(); }
+f.addEventListener('submit', function (e) {
+  e.preventDefault(); if ($('go').disabled) return;
+  var v = {}; ['name', 'goods', 'phone', 'email', 'pct'].forEach(function (k) { v[k] = f.elements[k].value.trim(); });
+  if (!v.name) return fail('Напишите название поставщика.', 'name');
+  if (!who || !who.k) return fail('Откройте форму кнопкой «Новый поставщик» в чате с ботом.');
+  fail(''); $('go').disabled = true; $('go').textContent = 'Отправляю…';
+  fetch(BOT, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ c: who.u, k: who.k, v: v }) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) return fail(r.text, r.field); $('res').textContent = r.text; f.hidden = true; $('done').hidden = false; f.reset(); })
+    .catch(function () { fail('Нет ответа. Проверьте интернет и нажмите «Отправить» ещё раз: повтор не создаст вторую строку.'); })
+    .then(function () { $('go').disabled = false; $('go').textContent = 'Отправить'; });
+});
+$('more').addEventListener('click', function () { $('done').hidden = true; f.hidden = false; f.elements.name.focus(); });
+</script></body></html>
