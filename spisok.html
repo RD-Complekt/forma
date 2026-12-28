@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/exceljs@4.4.0/; style-src 'unsafe-inline'; img-src data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Поставщики</title>
+<style>
+:root{--bg:#f4f2ef;--card:#fff;--ink:#232323;--mut:#6d6862;--line:#d6d0c8;--btn:#232323;--on:#fff;--bad:#b3261e;--ok:#2f6b3a;--gold:#8a6a1f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#232324;color:#fff;border-bottom:4px solid var(--gold)}
+header div{max-width:1280px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;min-height:64px}
+header img{height:56px;width:auto}
+h1{font-size:22px;margin:0}
+main{max-width:1280px;margin:0 auto;padding:20px}
+label{font-weight:600;display:block;margin-bottom:6px}
+textarea,input{width:100%;font-family:inherit;font-size:15px;line-height:1.35;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button{font-family:inherit;font-size:15px;padding:9px 14px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--btn);color:var(--on);border-color:var(--btn);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+#msg{min-height:22px;margin:0 0 10px;color:var(--mut);white-space:pre-line;overflow-wrap:anywhere}
+#msg.bad{color:var(--bad)}#msg.ok{color:var(--ok)}
+.wrap{border:1px solid var(--line);border-radius:9px;overflow:auto;max-height:calc(100vh - 120px);background:var(--card)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:980px}
+th{position:sticky;top:0;z-index:1;background:var(--gold);color:#fff;text-align:left;font-size:13px;padding:10px 8px}
+td{border-top:1px solid var(--line);padding:5px;vertical-align:top}
+td:first-child{text-align:center;width:44px;padding-top:14px;color:var(--mut)}
+td input,td textarea{border-color:transparent;background:transparent;display:block}
+td textarea{resize:none}
+td input:hover,td textarea:hover{border-color:var(--line)}
+td .bad{border-color:var(--bad)}
+td button{padding:7px 9px;font-size:13px;color:var(--bad)}
+#gate{max-width:520px;margin:30px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+#gate li{margin:6px 0}
+[hidden]{display:none!important}
+@media(max-width:720px){main{padding:14px}textarea,input{font-size:16px}.wrap{max-height:none;border:0;background:none;overflow:visible}table,tbody,tr,td{display:block;min-width:0}thead{display:none}tr{background:var(--card);border:1px solid var(--line);border-radius:9px;margin-bottom:12px;padding:8px}td{border:0}td:first-child{width:auto;text-align:left;padding:4px 14px}td[data-l]::before{content:attr(data-l);font-size:12px;color:var(--mut);padding-left:10px}td input,td textarea{border-color:var(--line)}}
+</style></head><body>
+<header><div><img id="logo" alt="RD" hidden><h1>Поставщики</h1></div></header>
+<main>
+<section id="gate" hidden><b id="why">Откройте страницу по своей личной ссылке</b><ol><li>Откройте в Telegram чат с ботом «RD Поставщики».</li><li>Нажмите кнопку «Список поставщиков» или напишите эти слова.</li><li>Откройте присланную ссылку на этом компьютере. Дальше браузер её запомнит.</li></ol></section>
+<section id="app" hidden>
+<label for="text">Добавить из текста</label>
+<textarea id="text" rows="2" maxlength="4000" placeholder="ТОО Мир дверей, двери, плинтуса, 8 777 000 00 00, 5%"></textarea>
+<div class="bar"><button class="go" id="add">Добавить</button><button id="reload">Обновить</button><button id="xls">Сохранить Excel</button><button id="again" hidden>Сохранить ещё раз</button><button id="out">Забыть ссылку на этом компьютере</button></div>
+<p id="msg" role="status"></p>
+<div class="wrap"><table><thead><tr><th>№</th><th style="width:22%">Наименование поставщика</th><th style="width:30%">Поставляемая продукция</th><th style="width:17%">Номер телефона</th><th style="width:17%">E-mail</th><th style="width:8%">Процент</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</section></main>
+<script>
+var BOT = 'https://script.google.com/macros/s/AKfycbzt-0GWNbZECeZnH_HR6-Wtu3OwV5p6GGVL_OFXII1146wPoQvNqwRtXjX7A9wzq2MP/exec?f=2';
+var KEYS = ['name', 'goods', 'phone', 'email', 'pct'], HEAD = ['Наименование поставщика', 'Поставляемая продукция', 'Номер телефона', 'E-mail', 'Процент'];
+var $ = function (i) { return document.getElementById(i); }, who = null, rows = [], shown = '', logo = '', chain = Promise.resolve(), waiting = 0, loading = false, pause = 0;
+function store(v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('rd-list') || 'null'); if (v) localStorage.setItem('rd-list', JSON.stringify(v)); else localStorage.removeItem('rd-list'); } catch (e) {} return null; }
+function enter() {
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('u') && h.get('k')) { who = { u: h.get('u'), k: h.get('k') }; store(who); history.replaceState(null, '', location.pathname); } else who = store();
+  $('gate').hidden = !!who; $('app').hidden = !who; if (who) { say('Загружаю список…'); load(); }
+}
+function leave(t) { who = null; store(null); rows = []; shown = ''; $('rows').textContent = ''; $('why').textContent = t; $('gate').hidden = false; $('app').hidden = true; }
+function say(t, c) { $('msg').textContent = t || ''; $('msg').className = c || ''; }
+function call(d) {
+  if (!who) return Promise.reject(new Error('нет ссылки')); d.c = who.u; d.k = who.k;
+  return fetch(BOT, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(d) }).then(function (r) { return r.json(); }).then(function (r) { if (r.auth) leave(r.text); return r; });
+}
+/** Правки идут по одной, чтобы не обгоняли друг друга. */
+function change(d, prep, done) {
+  waiting++; var r = chain.then(function () { if (prep) prep(d); return call(d); }).then(function (x) { if (done) done(x); return x; }); chain = r.catch(function () {});
+  return r.then(function (x) { waiting--; return x; }, function (e) { waiting--; throw e; });
+}
+var NONET = 'Нет ответа. Проверьте интернет.';
+function busy() { var a = document.activeElement; return waiting > 0 || !!document.querySelector('td .bad') || !!(a && a.closest && a.closest('td') && /^(INPUT|TEXTAREA)$/.test(a.tagName)); }
+function take(r) { if (r.rows) { rows = r.rows; if (r.logo && /^[A-Za-z0-9+/=\s]+$/.test(r.logo)) { logo = r.logo.replace(/\s/g, ''); $('logo').src = 'data:image/png;base64,' + logo; $('logo').hidden = false; } draw(); } }
+function load(quiet) {
+  if (loading || !who) return; loading = true;
+  call({ op: 'list', logo: !logo }).then(function (r) { if (!r.ok) { if (!r.auth) say(r.text, 'bad'); return; } pause = 0; if (quiet && busy()) return; take(r); if (!quiet || $('msg').dataset.net) { say(''); delete $('msg').dataset.net; } })
+    .catch(function () { pause = Date.now() + 60000; if (!quiet || !shown) { say(NONET, 'bad'); $('msg').dataset.net = 1; } }).then(function () { loading = false; });
+}
+function draw() {
+  var s = JSON.stringify(rows); if (s === shown) return; shown = s; var b = $('rows'); b.textContent = '';
+  rows.forEach(function (r, n) {
+    var tr = document.createElement('tr'), td = document.createElement('td'); td.textContent = n + 1; tr.append(td);
+    KEYS.forEach(function (f, i) {
+      var c = document.createElement('td'), el = document.createElement(i < 2 ? 'textarea' : 'input'); c.dataset.l = HEAD[i];
+      if (i < 2) el.rows = r.v[i].length > (i ? 80 : 50) ? 3 : 1; el.value = r.v[i]; el.maxLength = 1000; el.setAttribute('aria-label', HEAD[i] + ', строка ' + (n + 1));
+      el.addEventListener('change', function () { save(r, i, el); }); if (i < 2) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } }); c.append(el); tr.append(c);
+    });
+    var d = document.createElement('td'), x = document.createElement('button'); x.textContent = 'Удалить'; x.setAttribute('aria-label', 'Удалить: ' + (r.v[0] || 'строка ' + (n + 1)));
+    x.addEventListener('click', function () { if (confirm('Удалить поставщика «' + (r.v[0] || 'без названия') + '»?')) { x.disabled = true; change({ op: 'del' }, function (q) { q.row = r.row; q.old = r.v.slice(); }).then(after, function () { x.disabled = false; say(NONET, 'bad'); }); } });
+    d.append(x); tr.append(d); b.append(tr);
+  });
+  if (!rows.length) { var e = document.createElement('tr'), t = document.createElement('td'); t.colSpan = 7; t.style.padding = '18px'; t.textContent = 'Пока никого нет.'; e.append(t); b.append(e); }
+}
+function after(r) { if (r.auth) return; say(r.text, r.ok ? 'ok' : 'bad'); if (r.ok) take(r); else load(true); }
+function save(r, i, el) {
+  var x = el.value.replace(/\s+/g, ' ').trim(); if (x === r.v[i]) { el.value = x; el.classList.remove('bad'); again(); return; }
+  el.retry = function () { save(r, i, el); }; say('Сохраняю…');
+  change({ op: 'set', f: KEYS[i], x: x }, function (q) { q.row = r.row; q.old = r.v.slice(); }, function (a) {
+    var now = a.ok && (a.rows.filter(function (z) { return z.row === r.row; })[0] || {}).v; if (now) r.v = now.slice(); // до следующей правки в очереди
+  }).then(function (a) {
+    if (a.auth) return;
+    if (a.ok) { if (el.value.replace(/\s+/g, ' ').trim() === x) el.value = r.v[i]; el.classList.remove('bad'); shown = ''; }
+    else if (a.stale) { el.classList.remove('bad'); el.blur(); shown = ''; load(true); } else el.classList.add('bad');
+    say(a.text, a.ok ? 'ok' : 'bad'); again();
+  }).catch(function () { el.classList.add('bad'); el.net = true; say('Не сохранено: нет ответа. Проверьте интернет и нажмите «Сохранить ещё раз».', 'bad'); again(); });
+}
+function again() { $('again').hidden = !document.querySelector('td .bad'); }
+$('again').addEventListener('click', function () { document.querySelectorAll('td .bad').forEach(function (el) { el.retry(); }); });
+$('reload').addEventListener('click', function () { if (document.querySelector('td .bad') && !confirm('Есть несохранённые правки. Обновить и потерять их?')) return; shown = ''; say('Обновляю…'); load(); setTimeout(again, 3000); });
+$('out').addEventListener('click', function () { if (confirm('Забыть ссылку? Чтобы вернуться, понадобится взять её у бота.')) leave('Ссылка на этом компьютере забыта'); });
+$('add').addEventListener('click', function () {
+  var t = $('text').value.trim(); if (!t) { say('Сначала впишите поставщика: название, товар, телефон, процент.', 'bad'); $('text').focus(); return; }
+  $('add').disabled = true; say('Добавляю…'); change({ op: 'text', text: t }).then(function (r) { if (/^Не нашёл/.test(r.text)) { say(r.text.replace('в сообщении ', ''), 'bad'); return; } if (r.ok && $('text').value.trim() === t) $('text').value = ''; after(r); }, function () { say(NONET + ' Нажмите «Добавить» ещё раз: повтор не создаст вторую строку.', 'bad'); }).then(function () { $('add').disabled = false; });
+});
+function excel() { return window.ExcelJS ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'; s.integrity = 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = function () { s.remove(); no(new Error()); }; document.head.append(s); }); }
+function book() {
+  var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Поставщики', { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' } }), line = { style: 'thin', color: { argb: 'FFDDD8D0' } };
+  var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; }; ws.columns = [6, 36, 54, 24, 30, 14].map(function (w) { return { width: w }; });
+  [[1, 42], [2, 42], [3, 5]].forEach(function (a) { ws.getRow(a[0]).height = a[1]; for (var c = 1; c <= 6; c++) ws.getCell(a[0], c).fill = fill(a[0] === 3 ? 'FF8A6A1F' : 'FF232324'); });
+  ws.mergeCells(1, 3, 2, 6); Object.assign(ws.getCell(1, 3), { value: 'Поставщики', font: { name: 'Arial', size: 22, bold: true, color: { argb: 'FFFFFFFF' } }, alignment: { vertical: 'middle' } });
+  if (logo) ws.addImage(wb.addImage({ base64: logo, extension: 'png' }), { tl: { col: 1.2, row: .12 }, ext: { width: 96, height: 100 } });
+  var put = function (r, vals, head) { vals.forEach(function (v, n) { Object.assign(ws.getCell(r, n + 1), { value: v, font: { name: 'Arial', size: 10, bold: !!head, color: { argb: head ? 'FFFFFFFF' : 'FF2B2B2B' } }, fill: fill(head ? 'FF8A6A1F' : 'FFFFFFFF'), border: { top: line, left: line, bottom: line, right: line }, alignment: { vertical: 'middle', horizontal: head || n === 0 || n === 3 || n === 5 ? 'center' : 'left', wrapText: true } }); }); };
+  put(4, ['№'].concat(HEAD), true); ws.getRow(4).height = 30; rows.forEach(function (r, n) { put(5 + n, [n + 1].concat(r.v)); }); return wb.xlsx.writeBuffer();
+}
+$('xls').addEventListener('click', function () {
+  $('xls').disabled = true; say('Готовлю файл…'); excel().then(book).then(function (b) { var a = document.createElement('a'), u = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; a.href = u; a.download = 'Поставщики - ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.xlsx'; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000); say('Файл сохранён в загрузки.', 'ok'); })
+    .catch(function () { say('Не удалось подготовить Excel. Проверьте интернет и попробуйте ещё раз.', 'bad'); }).then(function () { $('xls').disabled = false; });
+});
+function tick() { if (who && !document.hidden && !busy() && Date.now() > pause) load(true); }
+setInterval(tick, 10000); document.addEventListener('visibilitychange', tick); window.addEventListener('hashchange', enter);
+window.addEventListener('beforeunload', function (e) { if (waiting || document.querySelector('td .bad')) e.preventDefault(); });
+enter();
+</script></body></html>
